@@ -31,13 +31,24 @@ function formatDuration(inTime: string | null, outTime: string | null): string {
   return `${hours}h ${mins}m`;
 }
 
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+
 function getLocalTimeString(isoDate: string | null): string {
   if (!isoDate) return '';
   const d = new Date(isoDate);
   if (isNaN(d.getTime())) return '';
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
+  const ist = new Date(d.getTime() + IST_OFFSET_MS);
+  const hh = String(ist.getUTCHours()).padStart(2, '0');
+  const mm = String(ist.getUTCMinutes()).padStart(2, '0');
+  const ss = String(ist.getUTCSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function buildIstIsoTimestamp(dateKey: string, timeValue: string): string | null {
+  const trimmed = timeValue.trim();
+  if (!trimmed) return null;
+  const hms = /^\d{2}:\d{2}$/.test(trimmed) ? `${trimmed}:00` : trimmed;
+  return `${dateKey}T${hms}+05:30`;
 }
 
 interface DashboardStats {
@@ -156,8 +167,8 @@ export function AdminDashboard() {
   const [logForm, setLogForm] = useState({
     user_id: '',
     date: getLocalDateInputValue(),
-    in_time: '09:00',
-    out_time: '19:00',
+    in_time: '09:00:00',
+    out_time: '19:00:00',
     status: 'present',
     late_permission: false
   });
@@ -397,8 +408,8 @@ export function AdminDashboard() {
       await dataAPI.adminSaveAttendanceRecord({
         user_id: editingAttendance.user_id,
         date: editingAttendance.date,
-        in_time: attendanceEditForm.in_time ? `${editingAttendance.date}T${attendanceEditForm.in_time}:00` : null,
-        out_time: attendanceEditForm.out_time ? `${editingAttendance.date}T${attendanceEditForm.out_time}:00` : null,
+        in_time: buildIstIsoTimestamp(editingAttendance.date, attendanceEditForm.in_time),
+        out_time: buildIstIsoTimestamp(editingAttendance.date, attendanceEditForm.out_time),
         status: attendanceEditForm.status || undefined,
         late_permission: attendanceEditForm.late_permission
       });
@@ -454,8 +465,8 @@ export function AdminDashboard() {
       await dataAPI.adminSaveAttendanceRecord({
         user_id: logForm.user_id,
         date: logForm.date,
-        in_time: logForm.in_time ? `${logForm.date}T${logForm.in_time}:00` : null,
-        out_time: logForm.out_time ? `${logForm.date}T${logForm.out_time}:00` : null,
+        in_time: buildIstIsoTimestamp(logForm.date, logForm.in_time),
+        out_time: buildIstIsoTimestamp(logForm.date, logForm.out_time),
         status: logForm.status || undefined,
         late_permission: logForm.late_permission
       });
@@ -757,7 +768,7 @@ export function AdminDashboard() {
                       <td className="py-3 pr-4 whitespace-nowrap">
                         {r.in_time ? (
                           <span className="font-mono text-xs bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
-                            {new Date(r.in_time).toLocaleTimeString()}
+                            {new Date(r.in_time).toLocaleTimeString(undefined, { timeZone: 'Asia/Kolkata' })}
                           </span>
                         ) : (
                           <span className="text-gray-400 italic">Not marked</span>
@@ -766,7 +777,7 @@ export function AdminDashboard() {
                       <td className="py-3 pr-4 whitespace-nowrap">
                         {r.out_time ? (
                           <span className="font-mono text-xs bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
-                            {new Date(r.out_time).toLocaleTimeString()}
+                            {new Date(r.out_time).toLocaleTimeString(undefined, { timeZone: 'Asia/Kolkata' })}
                           </span>
                         ) : (
                           <span className="text-gray-400 italic">Not marked</span>
@@ -1096,18 +1107,20 @@ export function AdminDashboard() {
             <form onSubmit={handleSaveAttendance} className="p-5 space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">IN Time (HH:mm)</label>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">IN Time (HH:mm:ss)</label>
                   <input
                     type="time"
+                    step="1"
                     value={attendanceEditForm.in_time}
                     onChange={(e) => setAttendanceEditForm({ ...attendanceEditForm, in_time: e.target.value })}
                     className="w-full px-3 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">OUT Time (HH:mm)</label>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">OUT Time (HH:mm:ss)</label>
                   <input
                     type="time"
+                    step="1"
                     value={attendanceEditForm.out_time}
                     onChange={(e) => setAttendanceEditForm({ ...attendanceEditForm, out_time: e.target.value })}
                     className="w-full px-3 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700"
@@ -1205,18 +1218,20 @@ export function AdminDashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">IN Time</label>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">IN Time (HH:mm:ss)</label>
                   <input
                     type="time"
+                    step="1"
                     value={logForm.in_time}
                     onChange={(e) => setLogForm({ ...logForm, in_time: e.target.value })}
                     className="w-full px-3 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">OUT Time</label>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">OUT Time (HH:mm:ss)</label>
                   <input
                     type="time"
+                    step="1"
                     value={logForm.out_time}
                     onChange={(e) => setLogForm({ ...logForm, out_time: e.target.value })}
                     className="w-full px-3 py-2 border rounded-lg dark:bg-gray-900 dark:border-gray-700"
