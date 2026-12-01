@@ -198,3 +198,43 @@ export async function finalizeAttendanceForDate(dateKey: string): Promise<{
   return { date: dateKey, created, updated, present, partial, absent, late };
 }
 
+function getTzOffsetSuffix(offsetMin: number = ATTENDANCE_TZ_OFFSET_MIN): string {
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const absMin = Math.abs(offsetMin);
+  const hh = String(Math.floor(absMin / 60)).padStart(2, '0');
+  const mm = String(absMin % 60).padStart(2, '0');
+  return `${sign}${hh}:${mm}`;
+}
+
+/**
+ * Parses an admin-entered attendance time into a Date interpreted in the
+ * configured attendance timezone (IST, UTC+5:30) when no explicit timezone
+ * offset is present, supporting HH:mm, HH:mm:ss, and ISO timestamps.
+ */
+export function parseAttendanceTimeInput(dateKey: string, value: unknown): Date | null {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) {
+    return isNaN(value.getTime()) ? null : value;
+  }
+
+  const raw = String(value).trim();
+  if (!raw) return null;
+
+  const tzSuffix = getTzOffsetSuffix();
+
+  if (/^\d{2}:\d{2}(:\d{2})?$/.test(raw)) {
+    const hms = raw.length === 5 ? `${raw}:00` : raw;
+    const parsed = new Date(`${dateKey}T${hms}${tzSuffix}`);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(raw)) {
+    const withSeconds = raw.length === 16 ? `${raw}:00` : raw;
+    const parsed = new Date(`${withSeconds}${tzSuffix}`);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  const parsed = new Date(raw);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+

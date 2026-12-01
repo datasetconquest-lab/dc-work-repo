@@ -16,6 +16,7 @@ import {
   isValidDateKey,
   isAttendanceDisabled,
   isLateAllowed,
+  parseAttendanceTimeInput,
   ATTENDANCE_IN_CUTOFF_MIN,
   ATTENDANCE_IN_CUTOFF_LABEL,
   ATTENDANCE_CUTOFF_EFFECTIVE_DATE,
@@ -562,24 +563,8 @@ router.post('/admin/record', authMiddleware, adminMiddleware, async (req: AuthRe
 
     const lateAllowed = isLateAllowed(user as any, date);
 
-    let parsedIn: Date | null = null;
-    let parsedOut: Date | null = null;
-
-    if (in_time) {
-      parsedIn = new Date(in_time);
-      if (isNaN(parsedIn.getTime())) {
-        parsedIn = new Date(`${date}T${in_time}:00`);
-      }
-      if (isNaN(parsedIn.getTime())) parsedIn = null;
-    }
-
-    if (out_time) {
-      parsedOut = new Date(out_time);
-      if (isNaN(parsedOut.getTime())) {
-        parsedOut = new Date(`${date}T${out_time}:00`);
-      }
-      if (isNaN(parsedOut.getTime())) parsedOut = null;
-    }
+    const parsedIn = parseAttendanceTimeInput(date, in_time);
+    const parsedOut = parseAttendanceTimeInput(date, out_time);
 
     let resolvedStatus = status;
     if (!resolvedStatus || !['present', 'partial', 'absent', 'late', 'leave'].includes(resolvedStatus)) {
